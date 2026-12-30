@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Для тебя</title>
+<meta name="claude:search" content="An animated rose built from letters that blooms on a black screen under the words «для тебя». Tap to watch it bloom again. An ASCII art flower greeting.">
+<style>
+:root{box-sizing:border-box;color-scheme:dark;--bg:#000;--ink:#e8dde2;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-family:system-ui,sans-serif;cursor:pointer}
+h1{font-weight:300;font-size:1.4rem;text-align:center;margin:8vh 0 0;letter-spacing:.04em}
+canvas{flex:1;width:100%;min-height:0;filter:drop-shadow(0 0 3px #ff1f86)}
+</style>
+</head>
+<body>
+<h1>Ксюша, для тебя:</h1>
+<canvas aria-label="Роза из букв"></canvas>
+<script>
+const TEXT = "для*тебя:";            // свой текст сюда
+const c = document.querySelector('canvas'), g = c.getContext('2d');
+const LAYERS = [[3,.24],[4,.42],[5,.62],[5,.82],[5,1.02]];
+let W, H, start = performance.now();
+function size(){
+  const d = devicePixelRatio || 1;
+  W = c.clientWidth; H = c.clientHeight;
+  c.width = W*d; c.height = H*d; g.setTransform(d,0,0,d,0,0);
+}
+addEventListener('resize', size); size();
+document.body.onclick = () => start = performance.now();
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function frame(now){
+  const t = still ? 9 : (now-start)/1000;
+  const p = Math.min(t/5,1), bloom = 1-Math.pow(1-p,3);
+  const cell = Math.max(5, Math.min(W,H)/76), ch = cell*1.35;
+  const R = Math.min(W,H)*.47*(.35+.65*bloom);
+  const el = 1.08, ce = Math.cos(el), se = Math.sin(el), spin = t*.15;
+  const buf = new Map();
+  let id = 0, side = .5;
+  function put(x,y,z,light,yellow){
+    const sx = W/2 + x*R, sy = H*.46 - (y*ce - z*se)*R, depth = z*ce + y*se;
+    const col = Math.round(sx/cell), row = Math.round(sy/ch), key = col+row*1000;
+    const old = buf.get(key);
+    if(!old || depth>old.depth) buf.set(key,{col,row,depth,light,yellow,id,side});
+  }
+  LAYERS.forEach(([k,len],l)=>{
+    const open = .08 + [.3,.5,.75,1.05,1.38][l]*bloom;
+    for(let i=0;i<k;i++){
+      const base = i/k*Math.PI*2 + l*.75 + spin;
+      for(let u=.1;u<=1;u+=.022){
+        const half = Math.PI/k*1.18*Math.pow(Math.sin(Math.PI*Math.min(u*.62+.12,1)),.45)
+          * (u>.8 ? Math.sqrt(Math.max(0,1-Math.pow((u-.8)/.22,2))) : 1);
+        for(let v=-1;v<=1;v+=.05){
+          const a = base + v*half;
+          const r = len*u*Math.sin(open*(.6+.5*u));
+          const y = len*(u*Math.cos(open*(.6+.5*u)) + .14*v*v*u) - .22;
+          side = .5+.5*Math.cos(a-3.9); id = l*10+i+1;          // свет слева
+          const light = .08 + u*u*(.2+.3*side);
+          put(r*Math.cos(a), y, r*Math.sin(a), light);
+        }
+      }
+    }
+  });
+  for(let i=-1;i<2;i++) put(i*cell/R,.5,0,1,true);
+  for(const [key,q] of buf){
+    if(q.yellow) continue;
+    let under = false, over = false;
+    for(const n of [-1,1,-1000,1000,-2000,2]){
+      const o = buf.get(key+n);
+      if(o && o.id===q.id) continue;
+      if(o && o.depth>q.depth) under = true; else over = true;
+    }
+    q.out = under ? q.light*.15 : over ? .45+.55*q.side : q.light;
+  }
+  g.clearRect(0,0,W,H);
+  g.font = `bold ${cell*1.45}px monospace`;
+  g.textAlign = 'center';
+  for(const q of buf.values()){
+    const s = q.yellow ? 1 : q.out;
+    g.fillStyle = q.yellow ? '#ffe45c'
+      : s>.72 ? '#fff0f7' : `hsl(332 95% ${13+s*65}%)`;
+    g.fillText(TEXT[(q.col+q.row*3+900)%TEXT.length], q.col*cell, q.row*ch);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
